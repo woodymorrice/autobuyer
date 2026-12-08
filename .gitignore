@@ -1,0 +1,10 @@
+/target
+
+# Local data: the listings database and anything scraped outside test fixtures
+*.db
+*.sqlite
+*.sqlite3
+/data/
+
+# Secrets (Anthropic API key etc.)
+.env
