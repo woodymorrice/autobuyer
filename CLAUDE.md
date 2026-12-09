@@ -47,7 +47,9 @@ user to fill in.
 - `cargo test`, `cargo clippy` and `cargo fmt --check` must all pass before every commit.
 - Keep logic in pure functions (no network, no database) wherever possible so it can be unit
   tested: parsing, scoring, km per year, filters.
-- Test platform readers against saved pages in `tests/fixtures/`, never live sites.
+- Test platform readers against saved pages in `tests/fixtures/`, never live sites. The repo is
+  public: replace API keys and tokens that sites embed in their pages (e.g. Google Maps keys) with
+  `REDACTED_...` before saving a fixture. `tests/fixtures_have_no_keys.rs` checks for Google keys.
 - Every bug fix in testable code gets a regression test named for the bug it guards against.
 
 ## Fixing bugs
