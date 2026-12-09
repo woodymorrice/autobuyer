@@ -1,0 +1,119 @@
+# Settings for collecting listings. See README.md for how to edit this file.
+
+[fetch]
+# Minimum pause between two requests, in milliseconds.
+delay_ms = 500
+user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+[area]
+# Vehicles must be in this city. Sources that list a dealer group's stores in several cities keep
+# only this one.
+city = "Saskatoon"
+
+[listings]
+# Prices below this are dealer placeholders (some list cars at $1) and are recorded as no price.
+min_price = 100
+
+[storage]
+# The listings database. Created on first use; the data/ folder is not committed to git.
+database = "data/listings.db"
+
+[vin_decoding]
+# NHTSA's free vPIC service. New VINs are decoded after each collection; batch_size is the most
+# VINs per request (vPIC's limit is 50).
+url = "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVINValuesBatch/"
+batch_size = 50
+
+# Dealers to collect from. `platform` picks the reader: d2c_media, convertus, leadbox or
+# autotrader.
+# `inventory_url` is where the reader starts (see README.md for each platform). `stores` (optional,
+# D2C Media only) filters a group's shared inventory by store ID. A vehicle found at more than one
+# dealer is kept once, from the first dealer listed here.
+
+[[dealers]]
+name = "Dodge City Auto"
+platform = "d2c_media"
+inventory_url = "https://www.dodgecityauto.com/used/search.html"
+
+[[dealers]]
+name = "Ens Toyota"
+platform = "d2c_media"
+inventory_url = "https://www.enstoyota.ca/used/search.html"
+
+[[dealers]]
+name = "Ens Lexus"
+platform = "d2c_media"
+inventory_url = "https://www.enslexus.ca/used/search.html"
+
+[[dealers]]
+name = "Kia of Saskatoon"
+platform = "d2c_media"
+inventory_url = "https://www.kiaofsaskatoon.com/used/search.html"
+# This site lists the whole FFUN group's used inventory. Keep only these Saskatoon stores, by the
+# store ID on each vehicle card.
+[dealers.stores]
+"5410" = "Kia of Saskatoon"
+"3574" = "Acura Centre of Saskatoon"
+"5409" = "Saskatoon Volkswagen"
+
+[[dealers]]
+name = "Land Rover Saskatoon"
+platform = "d2c_media"
+inventory_url = "https://www.landroversaskatoon.com/used/search.html"
+
+[[dealers]]
+name = "SMP Chev"
+platform = "leadbox"
+inventory_url = "https://www.smpchev.ca/wp-content/uploads/data/inventory.json"
+
+[[dealers]]
+name = "Jubilee Ford"
+platform = "convertus"
+inventory_url = "https://www.jubileeford.com/vehicles/used/"
+
+[[dealers]]
+name = "Subaru of Saskatoon"
+platform = "convertus"
+inventory_url = "https://www.subaruofsaskatoon.ca/vehicles/used/"
+
+[[dealers]]
+name = "Saskatoon Mitsubishi"
+platform = "convertus"
+inventory_url = "https://www.saskatoonmitsubishi.ca/vehicles/used/"
+
+[[dealers]]
+name = "Volvo Cars Saskatoon"
+platform = "convertus"
+inventory_url = "https://www.volvocarssaskatoon.com/vehicles/used/"
+
+[[dealers]]
+name = "Carget"
+platform = "convertus"
+inventory_url = "https://www.carget.ca/vehicles/used/"
+
+[[dealers]]
+name = "Daou Auto"
+platform = "convertus"
+inventory_url = "https://www.daouauto.com/vehicles/used/"
+
+[[dealers]]
+name = "Vroom Motors"
+platform = "convertus"
+inventory_url = "https://www.vroommotors.ca/vehicles/used/"
+
+# This site lists the whole FFUN group's used inventory; only stores in the area's city are kept,
+# each under its own name (Saskatoon North and South Hyundai, DriveNation Saskatoon, FFUN Cars and
+# others).
+[[dealers]]
+name = "FFUN group (via Saskatoon North Hyundai)"
+platform = "convertus"
+inventory_url = "https://www.saskatoonnorthhyundai.com/vehicles/used/"
+
+# Autotrader search: used vehicles within 15 km of Saskatoon, sorted by price. Keep the sort: the
+# default order reshuffles between pages, which repeats some listings and skips others. Private
+# sellers and other cities are dropped. Listed last so a dealer's own site, which has VINs, wins
+# when both list a vehicle.
+[[dealers]]
+name = "Autotrader"
+platform = "autotrader"
+inventory_url = "https://www.autotrader.ca/cars/reg_sk/cit_saskatoon?atype=C&damaged_listing=exclude&zip=Saskatoon%2C%20SK&lat=52.11679&lon=-106.63452&zipr=15&offer=U&sort=price&desc=0"

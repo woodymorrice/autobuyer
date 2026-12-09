@@ -10,11 +10,11 @@ Split the system in two: ordinary code collects and scores listings, and an LLM 
 
 Five stages run in order. Only stage 4 uses an LLM routinely, and stage 5 stays manual.
 
-1. **Collector (code, no LLM).** For each dealer site, fetch the inventory and save each vehicle in one format: VIN, year, make, model, trim, km, price, drivetrain, dealer, URL, date seen.
+1. **Collector (code, no LLM).** For each source (dealer sites, Autotrader, CarGurus), fetch the inventory of Saskatoon dealerships and save each vehicle in one format: VIN, year, make, model, trim, km, price, drivetrain, dealer, URL, date seen.
    - Most Canadian dealer sites run on a few platforms (Dealer.com, D2C Media, eDealer, Convertus, DealerInspire). Many embed vehicle data as schema.org `Vehicle` JSON-LD, or load inventory from a background data request visible in the browser's network tab. Write one reader per platform, not per dealer.
    - Pages that need JavaScript: Playwright.
    - Fallback for odd pages: send the page text to the Claude API and request the fields in a fixed format.
-   - Store in SQLite and run daily. Price history and days on the lot come free; 60+ days with price cuts is a negotiating point.
+   - Store in SQLite and run as often as useful (several times a day is fine). Price history and days on the lot come free; 60+ days with price cuts is a negotiating point.
 2. **Enrichment (code plus free data).**
    - VIN decoding: NHTSA vPIC API (free) returns trim, engine and assembly country.
    - Warranty rules: a hand-written table per make with basic and powertrain terms and whether each transfers to a second owner (GM terms transfer; Mitsubishi's 10-year powertrain does not).
@@ -24,7 +24,7 @@ Five stages run in order. Only stage 4 uses an LLM routinely, and stage 5 stays 
    - Km per year: compute it; flag anything above about 25,000 km/year.
    - Hard filters: AWD, price ceiling, maximum km.
 4. **Judgment (LLM, finalists only).** Give Claude the top 5–10 listings, the scores and the criteria file. It reports listing contradictions, real remaining warranty, price versus comparable cars, red flags, and questions for the dealer.
-5. **Carfax (manual).** Carfax Canada reports sit behind a reCAPTCHA. Getting past it automatically breaks Carfax's terms of service. Add finalists' reports by hand as PDFs or screenshots.
+5. **Carfax.** Collect the Carfax report links and badges dealers publish with their listings (D2C Media pages request a Carfax badge per vehicle). Carfax Canada's own VIN lookup sits behind a reCAPTCHA; reports not linked by a dealer are added by hand as PDFs or screenshots.
 
 ## Criteria file
 
@@ -45,11 +45,10 @@ Most of what makes an evaluation useful is rules, not intelligence. Write them d
 
 ## Constraints
 
-Scrape only dealers' own sites, slowly and within their stated rules.
+Collect as much as possible from as many sources as possible. The only restriction is on what is collected: listings from Saskatoon dealerships.
 
-- **Dealer sites:** respect each site's `robots.txt`, wait a few seconds between requests, run at most once a day.
-- **Autotrader and CarGurus:** their terms of service ban scraping and they actively block bots. Leave them out of the automated part.
-- **Carfax:** manual only (stage 5).
+- **Sources:** dealer sites, Autotrader, CarGurus and Carfax are all in scope. `robots.txt` is not checked.
+- **Pace:** at most half a second between requests to the same site. No limit on runs per day.
 
 ## Build path
 
@@ -63,7 +62,7 @@ Start with a collector for 3–4 dealers in Claude Code; add the database, scori
 | JavaScript-heavy pages | Playwright |
 | Storage | SQLite |
 | Extraction and judgment | Anthropic SDK with structured outputs |
-| Scheduling | cron on an always-on machine, or GitHub Actions, daily |
+| Scheduling | cron on an always-on machine, or GitHub Actions, as often as useful |
 | Output | short report of new listings, price drops, top-ranked cars |
 
 **Lower-effort alternative:** a scheduled Claude task with your dealer URLs and the criteria file, checking weekly and reporting. Quick to set up, but it misses listings on JavaScript-heavy sites, keeps no price history, and cannot compare against the market statistically. Adequate for watching a few dealers; worse at finding the best deal.

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Project
-A personal used-car deal-finder written in Rust. It collects listings from Canadian dealer sites,
+A personal used-car deal-finder written in Rust. It collects listings from Saskatoon dealerships,
 enriches and scores them, and uses Claude only to judge the finalists. The full plan is in
 `Used Car Deal-Finder Build Plan.md`. Where the plan names Python libraries, use Rust equivalents.
 
@@ -54,9 +54,23 @@ user to fill in.
 When asked to fix a bug, locate it and describe the proposed fix, then wait for approval before
 editing.
 
+## Code layout
+The core is a library (`src/lib.rs`); the CLI (`src/main.rs`) and the GUI (`src/gui.rs`, egui)
+are thin layers over it and must keep the same features: collect and save
+(`collect::collect_and_save`), read current listings (`db::Database::current`), filter and sort
+(`filter`), export (`export`). Add a feature to the library first, then expose it in both.
+
+Each website platform has a reader in `src/readers/`: pure parsing functions (page text in,
+listings out, tested against `tests/fixtures/<platform>/`) and a `collect` function that fetches
+through `fetch::Fetcher`. Every reader produces the shared `listing::Listing`.
+
+After each save, `collect::collect_and_save` decodes new VINs through `vpic` into the database's
+`vin_decodes` table; `db::Record` carries the decode, and `Record::drive` falls back to it.
+
 ## Scraping constraints
-Follow the plan's constraints: dealers' own sites only, respect `robots.txt`, a few seconds between
-requests, at most one run per day. No Autotrader, CarGurus or automated Carfax access.
+Only listings from Saskatoon dealerships. Any source is in scope: dealer sites, Autotrader,
+CarGurus, Carfax. At most 0.5 s between requests to the same site; no limit on runs per day.
+`robots.txt` is not checked.
 
 ## TODO tracking
 - `TODO.md` holds open issues and decisions for the user: missing facts, design choices, anything
