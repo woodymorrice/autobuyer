@@ -5,6 +5,8 @@
 *.sqlite
 *.sqlite3
 /data/
+# Claude's review reports
+/reports/
 
 # Secrets (Anthropic API key etc.)
 .env

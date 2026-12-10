@@ -1,0 +1,40 @@
+# Your criteria for scoring listings and for Claude's review. See README.md for how to edit this
+# file. Claude is given this whole file as written.
+
+[exclude]
+# Vehicles you never want to see. They are not collected (not saved, and their pages are not read)
+# and are hidden if already stored. Case is ignored. Price, year and km limits don't belong here:
+# the market estimate learns from vehicles outside your range, so set those as filters instead.
+# Whole make names, e.g. makes = ["Ford", "Chrysler"]
+makes = []
+# Whole model names, e.g. models = ["Escape", "Journey"]
+models = []
+# Part of the body type name, e.g. bodies = ["truck", "van", "sedan"]. Sources name body types
+# differently ("Pick-up Truck", "Pickup Truck", "Trucks"); "truck" matches all three.
+bodies = []
+# AWD, 4WD, FWD or RWD, e.g. drives = ["FWD", "RWD"]. Listings with no known drivetrain (about 1 in
+# 10 from Autotrader) are kept.
+drives = []
+
+[market]
+# A listing is compared with vehicles of the same make and model whose model year is within this
+# many years of its own, from every vehicle in the database (sold ones included).
+year_range = 2
+# Fewer comparable vehicles than this and no market estimate is made.
+min_comparables = 5
+
+[mileage]
+# Km per year above this is flagged.
+high_km_per_year = 25000
+
+[judgment]
+# Red flags Claude checks each finalist for (from the build plan).
+red_flags = [
+    "rental or fleet use",
+    "registered in another province (salt exposure, inspection needed)",
+    "no service records",
+    "stock photos only",
+    "features listed inconsistently within the listing",
+    "no VIN on the page",
+    "price conditional on dealer financing",
+]

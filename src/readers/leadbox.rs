@@ -53,6 +53,7 @@ struct Vehicle {
     /// Matched the schema.org offer price on the site's listing page (checked 2026-12-08).
     price: Option<f64>,
     drivetrain: Option<String>,
+    bodystyle: Option<String>,
     /// Days in inventory.
     age: Option<u32>,
 }
@@ -84,8 +85,10 @@ impl Vehicle {
                 .filter(|price| *price > 0.0)
                 .map(|price| price.round() as u32),
             drivetrain: non_empty(self.drivetrain),
+            body: non_empty(self.bodystyle),
             condition: Some(self.condition),
             days_on_lot: self.age,
+            price_rating: None,
         })
     }
 }
@@ -138,8 +141,10 @@ mod tests {
             km: Some(158_910),
             price: Some(10_249),
             drivetrain: Some("FWD".into()),
+            body: Some("Hatchback".into()),
             condition: Some("Used".into()),
             days_on_lot: Some(49),
+            price_rating: None,
         };
         assert_eq!(sonic, &expected);
     }

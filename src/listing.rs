@@ -17,9 +17,13 @@ pub struct Listing {
     /// Asking price in dollars. `None` when the dealer shows no price ("Call for pricing").
     pub price: Option<u32>,
     pub drivetrain: Option<String>,
+    /// Body type as the source names it, e.g. `SUV`, `Trucks`, `Pick-up Truck`.
+    pub body: Option<String>,
     /// The source's own condition label, e.g. `USED`, or `NEW` for demo units.
     pub condition: Option<String>,
     pub days_on_lot: Option<u32>,
+    /// Autotrader's price rating, e.g. `Great`; only listings read from Autotrader have one.
+    pub price_rating: Option<String>,
 }
 
 impl Listing {
@@ -97,9 +101,26 @@ pub fn format_price_change(change: Option<i64>) -> String {
     }
 }
 
+/// A signed whole percentage, e.g. `-12%` or `+5%`; blank when unknown.
+pub fn format_percent(percent: Option<i64>) -> String {
+    match percent {
+        Some(percent) if percent > 0 => format!("+{percent}%"),
+        Some(percent) => format!("{percent}%"),
+        None => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn format_percent_shows_sign() {
+        assert_eq!(format_percent(Some(-12)), "-12%");
+        assert_eq!(format_percent(Some(5)), "+5%");
+        assert_eq!(format_percent(Some(0)), "0%");
+        assert_eq!(format_percent(None), "");
+    }
 
     #[test]
     fn format_price_change_shows_sign_and_hides_zero() {

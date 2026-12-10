@@ -57,17 +57,29 @@ When asked to fix a bug, locate it and describe the proposed fix, then wait for 
 editing.
 
 ## Code layout
-The core is a library (`src/lib.rs`); the CLI (`src/main.rs`) and the GUI (`src/gui.rs`, egui)
-are thin layers over it and must keep the same features: collect and save
-(`collect::collect_and_save`), read current listings (`db::Database::current`), filter and sort
-(`filter`), export (`export`). Add a feature to the library first, then expose it in both.
+The core is a library (`src/lib.rs`); the CLI (`src/main.rs`) and the GUI (`src/gui.rs`, egui) are
+thin layers over it and must keep the same features: collect and save (`collect::collect_and_save`),
+read scored current listings (`scoring::load_scored`), filter and sort (`filter`), star
+(`db::Database::set_starred`), export (`export`). Add a feature to the library first, then expose it
+in both.
 
 Each website platform has a reader in `src/readers/`: pure parsing functions (page text in,
 listings out, tested against `tests/fixtures/<platform>/`) and a `collect` function that fetches
 through `fetch::Fetcher`. Every reader produces the shared `listing::Listing`.
 
+Autotrader search results have no VIN: `collect::collect_all` reads each new Autotrader listing's
+own page once (`readers::autotrader::parse_detail`: VIN, median price, Carfax link) before removing
+duplicates, and the pages are kept by URL in the `autotrader_details` table. `Database::save` moves
+a vehicle stored under its URL to its VIN, with its price history and star, when the VIN arrives.
+
 After each save, `collect::collect_and_save` decodes new VINs through `vpic` into the database's
-`vin_decodes` table; `db::Record` carries the decode, and `Record::drive` falls back to it.
+`vin_decodes` table; `db::Record` carries the decode, and `Record::drive` falls back to it. Both
+interfaces read listings through `scoring::load_scored`, which fills in `Record::score` from
+`criteria.toml`. The criteria's `[exclude]` rules (`criteria::Exclusions`) apply twice:
+`collect::collect_all` drops excluded listings before any vehicle page is read, and `load_scored`
+hides stored ones. Favourites live in the `favorites` table (`Database::set_starred`). `judge::judge`
+sends finalists to the Claude Messages API over raw HTTP (no official Rust SDK) and saves a Markdown
+report; both interfaces call it.
 
 ## Scraping constraints
 Only listings from Saskatoon dealerships. Any source is in scope: dealer sites, Autotrader,

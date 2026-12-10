@@ -111,8 +111,10 @@ fn parse_card(card: ElementRef, page_url: &Url, dealer: &str) -> Result<Listing>
         km: first_text(card, "span.s-km").and_then(|km| parse_number(&km)),
         price: first_text(card, ".carPrice span.p-base").and_then(|price| parse_number(&price)),
         drivetrain: labelled_value(card, "Drive train:"),
+        body: labelled_value(card, "Category:"),
         condition: attr("data-condition"),
         days_on_lot: None,
+        price_rating: None,
     })
 }
 
@@ -189,8 +191,10 @@ mod tests {
             km: Some(233_377),
             price: Some(6_998),
             drivetrain: Some("All-wheel drive".into()),
+            body: Some("Cars".into()),
             condition: Some("USED".into()),
             days_on_lot: None,
+            price_rating: None,
         };
         assert_eq!(first, &expected);
     }

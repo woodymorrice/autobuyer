@@ -10,7 +10,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 csv = "1.4.0"
 eframe = "0.38.0"
 egui_extras = "0.38.0"
-reqwest = { version = "0.13.5", features = ["blocking", "form", "gzip"] }
+reqwest = { version = "0.13.5", features = ["blocking", "form", "gzip", "json"] }
 rusqlite = { version = "0.43.0", features = ["bundled", "chrono"] }
 scraper = "0.29.0"
 serde = { version = "1.0.230", features = ["derive"] }

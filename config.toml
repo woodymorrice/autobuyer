@@ -13,16 +13,40 @@ city = "Saskatoon"
 [listings]
 # Prices below this are dealer placeholders (some list cars at $1) and are recorded as no price.
 min_price = 100
+# Listings with one of these models are dropped, unless their body type contains one of
+# keep_bodies. Autotrader uses "Unspecified" for classic cars, hot rods, box trucks and
+# powersports, but also for the odd SUV.
+skip_models = ["Unspecified"]
+keep_bodies = ["SUV"]
 
 [storage]
 # The listings database. Created on first use; the data/ folder is not committed to git.
 database = "data/listings.db"
+
+[autotrader_details]
+# Autotrader search results have no VIN. Each listing's own page has one about half the time, plus
+# Autotrader's median price and a Carfax link. A page is read once, the first time its listing
+# appears and no dealer site already has the vehicle. At most this many are read per collection
+# (about one a second), so the first runs fill in the backlog over several runs.
+max_pages_per_run = 600
 
 [vin_decoding]
 # NHTSA's free vPIC service. New VINs are decoded after each collection; batch_size is the most
 # VINs per request (vPIC's limit is 50).
 url = "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVINValuesBatch/"
 batch_size = 50
+
+[judgment]
+# Claude reviews the first `finalists` listings shown (after filters and sorting). Needs an
+# Anthropic API key in the ANTHROPIC_API_KEY environment variable or in a .env file here.
+# effort: low, medium, high, xhigh or max (more thinking costs more).
+api_url = "https://api.anthropic.com/v1/messages"
+model = "claude-opus-5-5"
+effort = "high"
+max_tokens = 16000
+finalists = 8
+comparables = 10
+reports = "reports"
 
 # Dealers to collect from. `platform` picks the reader: d2c_media, convertus, leadbox or
 # autotrader.
@@ -55,6 +79,7 @@ inventory_url = "https://www.kiaofsaskatoon.com/used/search.html"
 "5410" = "Kia of Saskatoon"
 "3574" = "Acura Centre of Saskatoon"
 "5409" = "Saskatoon Volkswagen"
+"5408" = "Saskatoon South Hyundai"
 
 [[dealers]]
 name = "Land Rover Saskatoon"

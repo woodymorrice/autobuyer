@@ -43,7 +43,8 @@ pub struct Page {
 /// The API's ordering is not stable between requests: a vehicle can appear on two pages, so
 /// repeats are dropped by URL, and occasionally another vehicle is missed.
 pub fn collect(fetcher: &mut Fetcher, dealer: &Dealer, area: &Area) -> Result<Vec<Listing>> {
-    let html = fetcher.get(&dealer.inventory_url)?;
+    let site = Url::parse(&dealer.inventory_url)?;
+    let html = fetcher.get(site.as_str())?;
     let settings = parse_site_settings(&html)
         .with_context(|| format!("reading site settings from {}", dealer.inventory_url))?;
 
@@ -53,7 +54,7 @@ pub fn collect(fetcher: &mut Fetcher, dealer: &Dealer, area: &Area) -> Result<Ve
     for page_number in 1..=MAX_PAGES {
         let url = page_url(&settings, page_number)?;
         let json = fetcher.get(url.as_str())?;
-        let page = parse_page(&json, &area.city)
+        let page = parse_page(&json, &area.city, &site)
             .with_context(|| format!("parsing page {page_number} of {}", dealer.name))?;
         vehicles_read += page.vehicles_on_page;
         for listing in page.listings {
@@ -93,8 +94,9 @@ pub fn page_url(settings: &SiteSettings, page_number: u32) -> Result<Url> {
     Ok(url)
 }
 
-/// Parses one page of API results, keeping vehicles whose store is in `city`.
-pub fn parse_page(json: &str, city: &str) -> Result<Page> {
+/// Parses one page of API results, keeping vehicles whose store is in `city`. `site` is the page
+/// the results were requested from: relative vehicle links are completed with its address.
+pub fn parse_page(json: &str, city: &str, site: &Url) -> Result<Page> {
     let page: ApiPage = serde_json::from_str(json)?;
     let vehicles_on_page = page.results.len();
     let listings = page
@@ -104,7 +106,7 @@ pub fn parse_page(json: &str, city: &str) -> Result<Page> {
             let store_city = vehicle.company_data.company_city.as_deref().unwrap_or("");
             store_city.trim().eq_ignore_ascii_case(city)
         })
-        .map(ApiVehicle::into_listing)
+        .map(|vehicle| vehicle.into_listing(site))
         .collect();
     Ok(Page {
         listings,
@@ -116,8 +118,20 @@ pub fn parse_page(json: &str, city: &str) -> Result<Page> {
 /// `vdp_url` repaired when the site's address was set up with a tracking query in it. Subaru of
 /// Saskatoon sends `https://<site>/?utm_source=...dealer-info/vehicles/...`, which opens the home
 /// page; the site address plus the `/vehicles/...` part opens the vehicle (checked 2026-12-08).
+///
+/// Incomplete URLs are completed: some stores in a group feed have only a path
+/// (`/vehicles/...`), which opens the vehicle on the site the feed came from (checked on Saskatoon
+/// North Hyundai's site, 2026-12-09), and some have no `https://`.
+///
 /// Well-formed URLs are returned unchanged.
-fn vehicle_page_url(vdp_url: String) -> String {
+fn vehicle_page_url(vdp_url: String, site: &Url) -> String {
+    let vdp_url = if vdp_url.starts_with('/') {
+        site.join(&vdp_url).map_or(vdp_url, String::from)
+    } else if !vdp_url.contains("://") {
+        format!("https://{vdp_url}")
+    } else {
+        vdp_url
+    };
     let Ok(url) = Url::parse(&vdp_url) else {
         return vdp_url;
     };
@@ -167,6 +181,7 @@ struct ApiVehicle {
     trim: Option<String>,
     sale_class: Option<String>,
     drive_train: Option<String>,
+    body_style: Option<String>,
     odometer: Option<f64>,
     /// The price the site shows: it matched the visible price on Saskatoon Mitsubishi's vehicle
     /// pages and the schema.org offer price on Jubilee Ford's (checked 2026-12-08). Other price
@@ -184,11 +199,11 @@ struct Company {
 }
 
 impl ApiVehicle {
-    fn into_listing(self) -> Listing {
+    fn into_listing(self, site: &Url) -> Listing {
         let non_empty = |text: Option<String>| text.filter(|t| !t.trim().is_empty());
         Listing {
             dealer: self.company_data.company_name,
-            url: vehicle_page_url(self.vdp_url),
+            url: vehicle_page_url(self.vdp_url, site),
             vin: non_empty(self.vin),
             stock_number: non_empty(self.stock_number),
             year: self.year,
@@ -201,8 +216,10 @@ impl ApiVehicle {
                 .filter(|price| *price > 0.0)
                 .map(|price| price.round() as u32),
             drivetrain: non_empty(self.drive_train),
+            body: non_empty(self.body_style),
             condition: non_empty(self.sale_class),
             days_on_lot: self.days_on_lot,
+            price_rating: None,
         }
     }
 }
@@ -220,6 +237,10 @@ mod tests {
         include_str!("../../tests/fixtures/convertus/saskatoon-north-hyundai-used-p1.json");
     const SUBARU_P1: &str =
         include_str!("../../tests/fixtures/convertus/subaru-of-saskatoon-used-p1.json");
+
+    fn site() -> Url {
+        Url::parse("https://www.example.com/vehicles/used/").unwrap()
+    }
 
     #[test]
     fn reads_site_settings_from_inventory_page() {
@@ -255,7 +276,7 @@ mod tests {
 
     #[test]
     fn reads_all_fields_of_a_vehicle() {
-        let page = parse_page(JUBILEE_P1, "Saskatoon").unwrap();
+        let page = parse_page(JUBILEE_P1, "Saskatoon", &site()).unwrap();
         let f150 = page
             .listings
             .iter()
@@ -275,15 +296,17 @@ mod tests {
             km: Some(126_105),
             price: Some(50_999),
             drivetrain: Some("4x4".into()),
+            body: Some("Truck".into()),
             condition: Some("Used".into()),
             days_on_lot: Some(114),
+            price_rating: None,
         };
         assert_eq!(f150, &expected);
     }
 
     #[test]
     fn page_reports_its_size_and_total() {
-        let page = parse_page(CARGET_P2, "Saskatoon").unwrap();
+        let page = parse_page(CARGET_P2, "Saskatoon", &site()).unwrap();
         assert_eq!(page.vehicles_on_page, 76);
         assert_eq!(page.total, 176);
         assert_eq!(page.listings.len(), 76);
@@ -291,7 +314,7 @@ mod tests {
 
     #[test]
     fn group_inventory_keeps_only_vehicles_in_the_city() {
-        let page = parse_page(HYUNDAI_GROUP_P1, "Saskatoon").unwrap();
+        let page = parse_page(HYUNDAI_GROUP_P1, "Saskatoon", &site()).unwrap();
         assert_eq!(page.vehicles_on_page, 100);
         // Saskatoon stores on this page: DriveNation 11, FFUN Cars 10, Saskatoon Volkswagen 9,
         // Saskatoon North Hyundai 5, Saskatoon South Hyundai 5, Kia of Saskatoon 1.
@@ -305,14 +328,14 @@ mod tests {
 
     #[test]
     fn zero_asking_price_means_no_price() {
-        let page = parse_page(HYUNDAI_GROUP_P1, "Yorkton").unwrap();
+        let page = parse_page(HYUNDAI_GROUP_P1, "Yorkton", &site()).unwrap();
         let all_prices_positive = page.listings.iter().all(|l| l.price != Some(0));
         assert!(all_prices_positive);
     }
 
     #[test]
     fn subaru_vehicle_url_with_tracking_query_is_repaired() {
-        let page = parse_page(SUBARU_P1, "Saskatoon").unwrap();
+        let page = parse_page(SUBARU_P1, "Saskatoon", &site()).unwrap();
         assert_eq!(page.listings.len(), 5);
         assert_eq!(
             page.listings[0].url,
@@ -323,9 +346,27 @@ mod tests {
     }
 
     #[test]
+    fn group_store_vehicle_url_without_site_address_is_completed() {
+        let page = parse_page(HYUNDAI_GROUP_P1, "Saskatoon", &site()).unwrap();
+        assert!(page.listings.iter().all(|l| Url::parse(&l.url).is_ok()));
+        assert_eq!(
+            vehicle_page_url("/vehicles/2020/Audi/SQ7/Saskatoon/SK/1/".into(), &site()),
+            "https://www.example.com/vehicles/2020/Audi/SQ7/Saskatoon/SK/1/"
+        );
+    }
+
+    #[test]
+    fn vehicle_url_without_https_gets_it() {
+        assert_eq!(
+            vehicle_page_url("other.com/vehicles/2023/Jeep/1/".into(), &site()),
+            "https://other.com/vehicles/2023/Jeep/1/"
+        );
+    }
+
+    #[test]
     fn well_formed_vehicle_url_is_unchanged() {
         let url = "https://www.jubileeford.com/vehicles/2023/Ford/F%20150/SASKATOON/SK/70995336/\
                    ?sale_class=Used";
-        assert_eq!(vehicle_page_url(url.into()), url);
+        assert_eq!(vehicle_page_url(url.into(), &site()), url);
     }
 }

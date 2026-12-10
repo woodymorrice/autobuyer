@@ -12,8 +12,33 @@ pub struct Config {
     pub area: Area,
     pub listings: ListingRules,
     pub storage: Storage,
+    pub autotrader_details: AutotraderDetails,
     pub vin_decoding: VinDecoding,
+    pub judgment: Judgment,
     pub dealers: Vec<Dealer>,
+}
+
+/// How Claude is asked to review the finalists.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Judgment {
+    pub api_url: String,
+    pub model: String,
+    /// `low`, `medium`, `high`, `xhigh` or `max`: how hard the model thinks.
+    pub effort: String,
+    pub max_tokens: u32,
+    /// How many of the listings shown are reviewed, from the top.
+    pub finalists: usize,
+    /// How many comparable vehicles are given with each finalist.
+    pub comparables: usize,
+    /// Folder the reports are saved in.
+    pub reports: PathBuf,
+}
+
+/// Reading Autotrader listings' own pages for what search results lack.
+#[derive(Debug, Clone, Deserialize)]
+pub struct AutotraderDetails {
+    /// The most pages read in one collection; the rest wait for the next.
+    pub max_pages_per_run: usize,
 }
 
 /// Where VINs are decoded (NHTSA's vPIC batch service) and how many go in one request.
@@ -28,6 +53,12 @@ pub struct VinDecoding {
 pub struct ListingRules {
     /// Prices below this are placeholders (some dealers list $1) and are recorded as no price.
     pub min_price: u32,
+    /// Listings with one of these models (case ignored) are dropped...
+    #[serde(default)]
+    pub skip_models: Vec<String>,
+    /// ...unless their body type contains one of these (case ignored).
+    #[serde(default)]
+    pub keep_bodies: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
